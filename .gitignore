@@ -1,0 +1,16 @@
+.DS_Store
+__pycache__/
+*.blend1
+.env
+godot/.godot/
+godot/models/interior.glb
+assets/models/
+assets/tex/
+assets/mpfb/
+assets/web_sablony/
+build/
+out/
+ref/
+assets/osm/
+assets/obzor/
+tests/x.json
