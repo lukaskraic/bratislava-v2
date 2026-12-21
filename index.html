@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bratislavský hrad a Staré Mesto v 3D</title>
+<meta name="description" content="Prechádzka po Bratislavskom hrade, Podhradí a Starom Meste priamo v prehliadači.">
+<style>
+html, body { margin: 0; height: 100%; background: #14120f; color: #ece6da; font: 16px/1.5 system-ui, sans-serif; overflow: hidden; }
+canvas { display: block; width: 100%; height: 100%; outline: none; }
+#uvod { position: fixed; inset: 0; display: grid; place-items: center; background: #14120f; transition: opacity .6s; overflow: auto; }
+#uvod.hotovo { opacity: 0; pointer-events: none; }
+main { width: min(34rem, calc(100vw - 3rem)); padding: 2rem 0; }
+h1 { font: 400 2.1rem/1.15 Baskerville, Georgia, serif; margin: 0 0 .6rem; text-wrap: balance; }
+p { margin: 0 0 1.2rem; color: #c9c1b2; }
+button { font: inherit; font-weight: 600; padding: .7rem 1.4rem; border: 0; border-radius: 6px; background: #d9b25f; color: #1b1710; cursor: pointer; }
+button:hover { background: #e6c274; }
+button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+#stav { display: none; }
+#pruh { height: 6px; border-radius: 3px; background: #35302a; overflow: hidden; margin-bottom: .5rem; }
+#pruh div { height: 100%; width: 0; background: #d9b25f; }
+#text { font-variant-numeric: tabular-nums; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: .15rem 1rem; margin: 1.8rem 0 0; font-size: .92rem; color: #c9c1b2; }
+dt { color: #ece6da; }
+dd { margin: 0; }
+small { display: block; margin-top: 1.8rem; color: #93897a; font-size: .78rem; }
+a { color: inherit; }
+</style>
+<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+</head>
+<body>
+<canvas id="canvas" tabindex="0">Prehliadač nepodporuje canvas.</canvas>
+<div id="uvod"><main>
+<h1>Bratislavský hrad a Staré Mesto</h1>
+<p id="popis">Prechádzka po hrade, jeho sálach, Podhradí a centre. Stiahne sa <span id="mb"></span> MB, potrebný je počítač s klávesnicou a myšou.</p>
+<button id="start">Stiahnuť a vstúpiť</button>
+<div id="stav" role="status"><div id="pruh"><div></div></div><div id="text"></div></div>
+<dl><dt>W A S D</dt><dd>chôdza, Shift beh, medzerník skok</dd><dt>myš</dt><dd>rozhliadanie (klik do obrazu, Esc uvoľní)</dd><dt>Tab</dt><dd>zoznam miest, čísla na ne skočia</dd><dt>F</dt><dd>lietanie</dd><dt>F1, F2, F3</dt><dd>kvalita, denná doba, premávka a ľudia</dd></dl>
+<small>Dáta: ZBGIS © ÚGKK SR (CC BY 4.0), © prispievatelia OpenStreetMap (ODbL), Sentinel-2 cloudless 2016 © EOX (CC BY 4.0, obsahuje upravené údaje Copernicus Sentinel), výškopis Terrain Tiles. Textúry a modely Poly Haven a MakeHuman (CC0). Vyrobené v Blenderi a Godote.</small>
+</main></div>
+<script src="index.js"></script>
+<script>
+const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":291397768,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}, CASTI = 6, BAJTY = 248903218, SUROVE = 291397768;
+const $ = id => document.getElementById(id), bar = $('pruh').firstElementChild, MB = n => Math.round(n / 1e6);
+$('mb').textContent = MB(BAJTY);
+const chyba = t => { $('stav').style.display = 'block'; $('text').textContent = t; };
+// Balík hry je gzip rozdelený na časti pod limit GitHubu; tu sa poskladá späť do jedného prúdu.
+let mam = 0;
+const povodny = window.fetch.bind(window);
+function balik() {
+  let i = 0, r = null;
+  const s = new ReadableStream({ async pull(c) {
+    for (;;) {
+      if (!r) {
+        if (i >= CASTI) return c.close();
+        const o = await povodny('hra' + i++ + '.bin');
+        if (!o.ok) throw new Error('Časť hry sa nepodarilo stiahnuť (' + o.status + ').');
+        r = o.body.getReader();
+      }
+      const { done, value } = await r.read();
+      if (done) { r = null; continue; }
+      mam += value.length; bar.style.width = 100 * mam / BAJTY + '%';
+      $('text').textContent = mam < BAJTY ? 'Sťahujem ' + MB(mam) + ' z ' + MB(BAJTY) + ' MB' : 'Staviam mesto, chvíľu potrvá…';
+      return c.enqueue(value);
+    }
+  } });
+  return new Response(s.pipeThrough(new DecompressionStream('gzip')), { status: 200, headers: { 'Content-Length': SUROVE } });
+}
+window.fetch = (u, o) => String(u.url || u).split('?')[0].endsWith('.pck') ? Promise.resolve(balik()) : povodny(u, o);
+window.hradReady = () => { $('uvod').classList.add('hotovo'); $('canvas').focus(); setTimeout(() => $('uvod').remove(), 900); };
+$('start').onclick = () => {
+  const chyba0 = Engine.getMissingFeatures({ threads: false });
+  if (chyba0.length || !window.DecompressionStream) return chyba('Prehliadač nemá WebGL 2 alebo potrebné funkcie. Skús aktuálny Chrome, Edge, Firefox alebo Safari.');
+  $('start').style.display = 'none'; $('stav').style.display = 'block'; $('text').textContent = 'Pripravujem…';
+  CONFIG.fileSizes = CONFIG.fileSizes || {};
+  new Engine(CONFIG).startGame({}).catch(e => chyba('Spustenie zlyhalo: ' + (e.message || e)));
+};
+if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) $('popis').textContent = 'Hra sa ovláda klávesnicou a myšou, otvor ju prosím na počítači.';
+</script>
+</body>
+</html>
+
