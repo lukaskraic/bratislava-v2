@@ -17,6 +17,7 @@ with sync_playwright() as p:
         g.wait_for_timeout(2500)
         for k in keys:
             g.keyboard.press(k); g.wait_for_timeout(2500); f = g.evaluate("new Promise(r=>{let n=0,t=performance.now();const f=()=>{n++;performance.now()-t>2500?r(n*1000/(performance.now()-t)):requestAnimationFrame(f)};f()})"); g.screenshot(path=f'{out}/{k.replace("+", "_")}.jpg', type='jpeg'); print(k, 'fps', round(f, 1), flush=True)
+        g.bring_to_front(); g.keyboard.press('1'); g.wait_for_timeout(1500); g.mouse.click(640, 360); g.wait_for_timeout(700); print('zachytená myš', g.evaluate('!!document.pointerLockElement')); g.screenshot(path=out + '/chodza_a.jpg', type='jpeg'); g.keyboard.down('w'); g.wait_for_timeout(4000); g.keyboard.up('w'); g.mouse.move(900, 360, steps=8); g.wait_for_timeout(500); g.screenshot(path=out + '/chodza_b.jpg', type='jpeg')
         try: print('pamäť wasm', g.evaluate("Math.round((performance.memory||{}).usedJSHeapSize/1e6)"), 'MB')
         except Exception: pass
     b.close()

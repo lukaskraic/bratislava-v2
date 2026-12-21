@@ -4,7 +4,7 @@ const TOD := [["Deň", "sky_day", 214.2, 47.9, 212.0, 42.0, 2.3, "ffeed6", .85],
 ## názov, x, y (sever), smer v stupňoch od severu, sklon
 var PLACES := [["Čestné nádvorie", -8.5, -82.0, 4, 9], ["Nádvorie paláca", 12, -12, 318, 14], ["Svätopluk", -3, -78, 330, 12], ["Baroková záhrada", 48, 97, 190, 3], ["Záhradná fontána", 46, 133, 188, 3], ["Západné nádvorie", -70, -30, 20, 6], ["Východná lúka", 74, -28, 285, 14], ["Vyhliadka nad Dunajom", -20, -85.5, 195, -4], ["Severné hradby", 25, 176, 160, 2], ["Žigmundova brána", 162, -128, 280, 8], ["Pod západnou stenou", -58, -62, 35, 22], ["Letecký pohľad", -150, -190, 40, -14, 60], ["Čestné schodisko", "schodisko", .25, .55, 70, 14], ["Rytierska sieň", "rytierska", .1, .6, 350, 4], ["Klenotnica", "klenotnica", .5, .85, 180, -4], ["Reprezentačná sála", "s1b", .08, .7, 105, 4], ["Hudobná sieň", "n1b", .1, .62, 278, 4], ["Obrazáreň", "v1", .1, .3, 0, 4], ["Zlatý salón", "s1d", .1, .85, 120, 4], ["Výstavná sála", "n2b", .06, .3, 285, 0], ["Dejiny Slovenska", "s3a", .1, .8, 120, 2], ["Hradné pivnice", "pivnicaA", .5, .1, 95, 6], ["Pivnica pod nádvorím", "pivnicaB", .2, .7, 190, 0], ["Kaviareň", "sever0c", .1, .2, 300, 2], ["Zámocké schody", 214, -101, 62, 2, 80], ["Podhradie – Beblavého", 253, -61, 20, 4, 80], ["Židovská", 264, 11, 10, 5, 80], ["Dóm sv. Martina", 344, -13, 150, 14, 80], ["Dóm – hlavná loď", 349.5, -41.5, 72, 8, -54.5], ["Dóm – chór", 386, -29.6, 72, 8, -52], ["Dóm od juhu", 392, -80, 325, 14, 80], ["Hlavné námestie", 577, 128, 85, 7, 80], ["Michalská brána", 490, 255, 4, 14, 80], ["Michalská ulica", 477, 147, 2, 4, 80], ["Hviezdoslavovo námestie", 519, -103, 62, 3, 80], ["Nábrežie a Most SNP", 420, -298, 225, 6, 80]]
 func _process(dt: float) -> void:      # na webe chýba globálne osvetlenie, vnútro potrebuje inú expozíciu než slnečné nádvorie
-	if Web.on: env.tonemap_exposure = lerpf(env.tonemap_exposure, [1.05, .85, 1.25][tod] * (1.0 if inter.cur != "" else .57), minf(1, dt * 3)); env.adjustment_contrast = 1.0 if inter.cur != "" else .9
+	if Web.on: env.tonemap_exposure = lerpf(env.tonemap_exposure, [1.05, .85, 1.25][tod] * (1.0 if inter.cur != "" else .46), minf(1, dt * 3)); env.adjustment_contrast = 1.0 if inter.cur != "" else .9
 func tick(n: String) -> void: print("%6d ms  %s" % [Time.get_ticks_msec(), n])
 func _ready() -> void:
 	tick("štart"); Mats.init(); data = JSON.parse_string(FileAccess.get_file_as_string("res://data.json"))
@@ -18,7 +18,7 @@ func _ready() -> void:
 		collide(s, n)
 		tick(n)
 	tick("modely"); setup_env(); set_tod(0); set_quality(1 if OS.has_feature("web") else 2); plant(); tick("stromy"); props(); tick("rekvizity"); Town.build(self); tick("mesto"); life.main = self; add_child(life); tick("premávka a ľudia"); add_child(player); hud = Hud.new(); hud.main = self; add_child(hud); goto(0)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if DisplayServer.get_name() != "headless" and OS.get_cmdline_user_args().is_empty() else Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if DisplayServer.get_name() != "headless" and OS.get_cmdline_user_args().is_empty() and not OS.has_feature("web") else Input.MOUSE_MODE_VISIBLE
 	if DisplayServer.get_name() != "headless": var au := Audio.new(); au.main = self; add_child(au)
 	var cli := Cli.new(); cli.main = self; add_child(cli); await get_tree().process_frame; await get_tree().process_frame; Web.ready()
 func collide(s: Node, n: String) -> void:
@@ -38,7 +38,7 @@ func setup_env() -> void:
 func set_tod(i: int) -> void:
 	tod = i; var t: Array = TOD[i]; var m := env.sky.sky_material as ShaderMaterial; m.set_shader_parameter("pano", load("res://tex/%s.hdr" % t[1])); m.set_shader_parameter("energy", t[8]); m.set_shader_parameter("neutral", [.75, .4, .8][i])
 	var az := deg_to_rad(t[4] as float); var el := deg_to_rad(t[5] as float); var d := Vector3(sin(az) * cos(el), sin(el), -cos(az) * cos(el)); sun.look_at_from_position(d, Vector3.ZERO); sun.light_energy = t[6]; sun.light_color = Color(t[7] as String)
-	env.sky_rotation = Vector3(0, -deg_to_rad((t[4] as float) - ((t[2] as float) - 180.0)), 0); env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.fog_light_color = [Color(.62, .72, .85), Color(.75, .58, .5), Color(.02, .03, .06)][i]; env.fog_sun_scatter = [.05, .25, 0.0][i]; env.tonemap_exposure = [1.05, .85, 1.25][i] * (.57 if Web.on else 1.0); env.adjustment_saturation = .82 if Web.on else 1.02; env.adjustment_contrast = .9 if Web.on else 1.0; m.set_shader_parameter("bg", 1.75 if Web.on else 1.0)
+	env.sky_rotation = Vector3(0, -deg_to_rad((t[4] as float) - ((t[2] as float) - 180.0)), 0); env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.fog_light_color = [Color(.62, .72, .85), Color(.75, .58, .5), Color(.02, .03, .06)][i]; env.fog_sun_scatter = [.05, .25, 0.0][i]; env.tonemap_exposure = [1.05, .85, 1.25][i] * (.46 if Web.on else 1.0); env.adjustment_saturation = .82 if Web.on else 1.02; env.adjustment_contrast = .9 if Web.on else 1.0; m.set_shader_parameter("bg", 1.75 if Web.on else 1.0)
 	env.ambient_light_energy = [1.15, 1.0, .1][i] * (1.7 if Web.on else 1.0); if Web.on: sun.light_energy *= .6; env.ambient_light_energy *= 2.2 if i == 2 else 1.0
 	if Web.on and i < 2: m.set_shader_parameter("soft", 1.0)
 	elif Web.on: m.set_shader_parameter("soft", 0.0)

@@ -42,6 +42,7 @@ func setup(m: Node3D, d: Dictionary, t: Traffic) -> void:
 		if rng.randf() < .4: var b := person(); b.r = r; b.s = a.s + rng.randf_range(-.25, .25); b.d = a.d; b.v = a.v; b.off = a.off + .72; men.append(b)
 	for g: Array in d.groups:
 		if Web.on and rng.randf() < .5: continue
+		if main.PLACES.any(func(q: Array) -> bool: return not q[1] is String and Vector2(q[1], q[2]).distance_to(Vector2(g[0], g[1])) < 4.0): continue      # nestáť hráčovi v tvári po skoku na miesto
 		var n := int(g[3]); var a0 := rng.randf() * TAU
 		for i in n: var a := person(); var an := a0 + TAU * i / n; var rr := 0.0 if n == 1 else .42 + .1 * n; a.act = "talk" if i % 2 == 0 and n > 1 else "stand"; stand(a, Vector3(g[0] + cos(an) * rr, g[2], -g[1] + sin(an) * rr), atan2(cos(an), sin(an)) if n > 1 else a0)
 	var tw: Dictionary = main.data.town; var cf: Array = tw.inst.get("cafe", [])
